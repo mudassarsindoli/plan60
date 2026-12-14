@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import Calendar from "./components/Calendar.jsx";
-import Select from "./components/Select.jsx";
+import SettingsModal from "./components/SettingsModal.jsx";
 import { ACCENT_PRESETS, DEFAULT_ACCENT } from "./lib/accent.js";
 import { buildMonthGrid } from "./lib/calendar.js";
 import { addMonths, monthTitle, shortDate, toKey } from "./lib/dates.js";
 import { getMonthHolidays, HOLIDAY_STATES } from "./lib/holidays.js";
+import { HOLIDAY_TYPES } from "./lib/holidayTypes.js";
 import {
   defaultState,
   loadState,
   normalize,
   saveState,
 } from "./lib/storage.js";
+import { isNightNow } from "./lib/theme.js";
 import {
   countWfoForMonth,
   findWfhPeriods,
@@ -26,42 +28,21 @@ function currentYm() {
 
 function Logo() {
   return (
-    <svg viewBox="0 0 32 32" className="h-8 w-8 shrink-0" aria-hidden="true">
-      <rect width="32" height="32" rx="7" fill="var(--accent)" />
-      <rect x="7" y="9" width="14" height="18" rx="2.5" fill="#fff" opacity="0.95" />
-      <circle cx="22.5" cy="22.5" r="7.5" fill="var(--accent)" />
-      <path
-        d="M19.3 22.6l2 2 3.4-4.2"
-        stroke="#fff"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
-    </svg>
-  );
-}
-
-function Stat({ value, label, hint }) {
-  return (
-    <div>
-      <div className="text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">
-        {value}
-      </div>
-      <div className="text-xs text-zinc-500 dark:text-zinc-400">{label}</div>
-      {hint && (
-        <div className="mt-0.5 text-xs text-zinc-400 dark:text-zinc-500">
-          {hint}
-        </div>
-      )}
-    </div>
+    <img src="./logo.png" className="w-10 h-10 object-cover" alt="Logo Image" />
   );
 }
 
 function SunIcon() {
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-      <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <circle
+        cx="12"
+        cy="12"
+        r="4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
       <g stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
         <path d="M12 2.5v2.3M12 19.2v2.3M4.4 4.4l1.6 1.6M18 18l1.6 1.6M2.5 12h2.3M19.2 12h2.3M4.4 19.6l1.6-1.6M18 6l1.6-1.6" />
       </g>
@@ -84,14 +65,65 @@ function MoonIcon() {
   );
 }
 
+function MenuIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+      <g stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+        <path d="M3.5 6h17M3.5 12h17M3.5 18h17" />
+      </g>
+    </svg>
+  );
+}
+
+function ClockIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+      <circle
+        cx="12"
+        cy="12"
+        r="8.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
+      <path
+        d="M12 7.5V12l3 2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function SettingsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+      <circle
+        cx="12"
+        cy="12"
+        r="3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
+      <path
+        d="M19.4 13a7.6 7.6 0 0 0 .1-1 7.6 7.6 0 0 0-.1-1l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L14.8 3H9.2l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4L4.5 11a7.6 7.6 0 0 0-.1 1 7.6 7.6 0 0 0 .1 1l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h5.6l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function initialState() {
   const loaded = loadState();
   if (loaded) return loaded;
-  const prefersDark =
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-color-scheme: dark)").matches;
-  return { ...defaultState(), darkMode: Boolean(prefersDark) };
+  return { ...defaultState(), darkMode: isNightNow() };
 }
 
 export default function App() {
@@ -99,6 +131,8 @@ export default function App() {
   const [{ year, month }, setView] = useState(currentYm);
   const [holidayName, setHolidayName] = useState("");
   const [dataMsg, setDataMsg] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
     saveState(state);
@@ -110,6 +144,19 @@ export default function App() {
       ? "dark"
       : "light";
   }, [state.darkMode]);
+
+  useEffect(() => {
+    if (!state.darkModeAuto) return;
+    function sync() {
+      const dark = isNightNow();
+      setState((s) =>
+        s.darkModeAuto && s.darkMode !== dark ? { ...s, darkMode: dark } : s,
+      );
+    }
+    sync();
+    const id = setInterval(sync, 60_000);
+    return () => clearInterval(id);
+  }, [state.darkModeAuto]);
 
   const monthPrefix = toKey(year, month, 1).slice(0, 7);
   const manualSet = useMemo(
@@ -176,13 +223,19 @@ export default function App() {
   );
 
   function onDayClick(key, isCustom) {
+    const name = holidayName.trim();
     setState((s) => {
       if (isCustom) {
+        if (name && name !== s.manualHolidays[key]) {
+          return {
+            ...s,
+            manualHolidays: { ...s.manualHolidays, [key]: name },
+          };
+        }
         const next = { ...s.manualHolidays };
         delete next[key];
         return { ...s, manualHolidays: next };
       }
-      const name = holidayName.trim();
       if (name) {
         return {
           ...s,
@@ -216,10 +269,24 @@ export default function App() {
   }
 
   function toggleDarkMode() {
-    setState((s) => ({ ...s, darkMode: !s.darkMode }));
+    setState((s) => ({ ...s, darkMode: !s.darkMode, darkModeAuto: false }));
+  }
+
+  function enableAutoDarkMode() {
+    setState((s) => ({ ...s, darkMode: isNightNow(), darkModeAuto: true }));
   }
 
   function clearMonth() {
+    if (
+      !window.confirm(
+        `Clear all office days and holidays for ${monthTitle(year, month)}?`,
+      )
+    ) {
+      return;
+    }
+    if (!window.confirm("Are you sure? This cannot be undone.")) {
+      return;
+    }
     setState((s) => ({
       ...s,
       wfoDates: s.wfoDates.filter((k) => !k.startsWith(monthPrefix)),
@@ -284,280 +351,264 @@ export default function App() {
 
   return (
     <main
-      className="min-h-screen w-full bg-white transition-colors dark:bg-zinc-950"
+      className="flex h-screen w-full overflow-hidden bg-white transition-colors dark:bg-zinc-950"
       style={{ "--accent": accent }}
     >
-      <div className="mx-auto w-full max-w-[1400px] px-6 py-8 md:px-10 md:py-10">
-        <header className="flex items-center justify-between gap-3 border-b border-zinc-100 pb-6 dark:border-zinc-800">
-          <div className="flex items-center gap-3">
-            <Logo />
-            <div>
-              <h1 className="text-lg font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      <aside
+        className={
+          "fixed inset-y-0 left-0 z-40 w-80 shrink-0 overflow-hidden border-r border-zinc-100 bg-white transition-transform duration-200 dark:border-zinc-800 dark:bg-zinc-950 md:static md:z-auto md:transition-all" +
+          (sidebarOpen
+            ? " translate-x-0 md:w-80"
+            : " -translate-x-full md:w-0 md:translate-x-0")
+        }
+      >
+        <div className="flex h-full w-80 flex-col overflow-y-auto px-4 py-4">
+          <section className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
                 Plan60
-              </h1>
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                Plan your 60% work-from-office days each month.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={toggleDarkMode}
-            title={state.darkMode ? "Switch to light mode" : "Switch to dark mode"}
-            aria-label="Toggle dark mode"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 hover:bg-zinc-50 cursor-pointer dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-          >
-            {state.darkMode ? <SunIcon /> : <MoonIcon />}
-          </button>
-        </header>
-
-        <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[320px_1fr]">
-          <aside className="space-y-10">
-            <section className="space-y-4">
-              <h2 className="text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
-                Settings
               </h2>
-              <label className="flex flex-col gap-1.5 text-sm">
-                Month
-                <span className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5">
+                {!state.darkModeAuto && (
                   <button
                     type="button"
-                    onClick={() =>
-                      setView((vm) => addMonths(vm.year, vm.month, -1))
-                    }
-                    title="Previous month"
-                    className="h-9 w-9 rounded-lg border border-zinc-200 hover:bg-zinc-50 cursor-pointer dark:border-zinc-700 dark:hover:bg-zinc-800"
+                    onClick={enableAutoDarkMode}
+                    title="Switch theme automatically by time of day"
+                    aria-label="Enable automatic theme"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 hover:bg-zinc-50 cursor-pointer dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                   >
-                    ‹
+                    <ClockIcon />
                   </button>
-                  <input
-                    type="month"
-                    value={monthValue}
-                    onChange={(e) => onMonthChange(e.target.value)}
-                    className="flex-1 rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setView((vm) => addMonths(vm.year, vm.month, 1))
-                    }
-                    title="Next month"
-                    className="h-9 w-9 rounded-lg border border-zinc-200 hover:bg-zinc-50 cursor-pointer dark:border-zinc-700 dark:hover:bg-zinc-800"
-                  >
-                    ›
-                  </button>
-                </span>
-              </label>
-              <label className="flex flex-col gap-1.5 text-sm">
-                Working state
-                <Select
-                  value={state.state ?? ""}
-                  onChange={setStateRegion}
-                  options={HOLIDAY_STATES.map((s) => ({
-                    value: s.id,
-                    label: s.name,
-                  }))}
-                  placeholder="None (national holidays)"
-                />
-              </label>
-              <div className="flex flex-col gap-1.5 text-sm">
-                <span>Accent color</span>
-                <div className="flex flex-wrap items-center gap-2">
-                  {ACCENT_PRESETS.map((p) => (
-                    <button
-                      key={p.value}
-                      type="button"
-                      onClick={() => setAccentColor(p.value)}
-                      title={p.name}
-                      aria-label={p.name}
-                      className={
-                        "h-7 w-7 rounded-full cursor-pointer" +
-                        (accent.toLowerCase() === p.value.toLowerCase()
-                          ? " ring-2 ring-offset-2 ring-zinc-900 ring-offset-white dark:ring-zinc-100 dark:ring-offset-zinc-950"
-                          : " border border-zinc-200 dark:border-zinc-700")
-                      }
-                      style={{ backgroundColor: p.value }}
-                    />
-                  ))}
-                  <label
-                    className="flex h-7 w-7 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-zinc-200 dark:border-zinc-700"
-                    title="Custom color"
-                  >
-                    <input
-                      type="color"
-                      value={accent}
-                      onChange={(e) => setAccentColor(e.target.value)}
-                      className="h-9 w-9 cursor-pointer appearance-none border-none bg-transparent p-0"
-                    />
-                  </label>
-                </div>
-              </div>
-            </section>
-
-            <section className="space-y-4 border-t border-zinc-100 pt-6 dark:border-zinc-800">
-              <h2 className="text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
-                This month
-              </h2>
-              <div className="grid grid-cols-2 gap-6">
-                <Stat value={target} label="Office days needed" />
-                <Stat value={used} label="Planned" />
-                <Stat value={remaining} label="Remaining" />
-                <Stat
-                  value={longest.length}
-                  label={`Longest WFH day${longest.length === 1 ? "" : "s"}`}
-                  hint={
-                    longest.length > 0
-                      ? `${shortDate(longest.from)} – ${shortDate(longest.to)}`
-                      : undefined
-                  }
-                />
-              </div>
-            </section>
-
-            <section className="space-y-3 border-t border-zinc-100 pt-6 dark:border-zinc-800">
-              <h2 className="text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
-                Data
-              </h2>
-              <div className="flex flex-wrap items-center gap-2">
+                )}
                 <button
                   type="button"
-                  onClick={exportData}
-                  className="rounded-lg border border-zinc-200 px-3 py-1.5 text-sm hover:bg-zinc-50 cursor-pointer dark:border-zinc-700 dark:hover:bg-zinc-800"
+                  onClick={toggleDarkMode}
+                  title={
+                    state.darkModeAuto
+                      ? "Auto (time-based) — click to set manually"
+                      : state.darkMode
+                        ? "Switch to light mode"
+                        : "Switch to dark mode"
+                  }
+                  aria-label="Toggle dark mode"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 hover:bg-zinc-50 cursor-pointer dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                 >
-                  Export JSON
+                  {state.darkMode ? <SunIcon /> : <MoonIcon />}
                 </button>
-                <label className="cursor-pointer">
-                  <span className="rounded-lg border border-zinc-200 px-3 py-1.5 text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800">
-                    Import JSON
-                  </span>
-                  <input
-                    type="file"
-                    accept="application/json,.json"
-                    className="hidden"
-                    onChange={onImportFile}
-                  />
-                </label>
               </div>
-              {dataMsg && (
-                <p className="text-xs text-zinc-400 dark:text-zinc-500">{dataMsg}</p>
-              )}
-            </section>
-          </aside>
-
-          <section>
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h2 className="text-base font-medium text-zinc-900 dark:text-zinc-50">
-                {monthTitle(year, month)}
-              </h2>
-              <button
-                type="button"
-                onClick={clearMonth}
-                className="text-xs text-zinc-400 hover:text-zinc-900 underline underline-offset-2 cursor-pointer dark:text-zinc-500 dark:hover:text-zinc-100"
-              >
-                Clear month
-              </button>
             </div>
-
-            <div className="mt-4 flex flex-wrap items-end gap-3">
-              <label className="flex flex-col gap-1.5 text-sm">
-                Holiday name
-                <input
-                  type="text"
-                  value={holidayName}
-                  onChange={(e) => setHolidayName(e.target.value)}
-                  placeholder="e.g. Diwali break"
-                  className="w-56 rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                />
-              </label>
-              <p className="pb-2 text-xs text-zinc-400 dark:text-zinc-500">
-                {holidayName.trim()
-                  ? "Click a weekday to mark it as this holiday (click a marked day to remove)."
-                  : "Type a name, then click weekdays to mark custom holidays."}
-              </p>
-            </div>
-
-            <div className="mt-5">
-              <Calendar
-                cells={cells}
-                wfoSet={wfoSet}
-                manualHolidays={state.manualHolidays}
-                draftName={holidayName.trim()}
-                onDayClick={onDayClick}
-              />
-            </div>
-
-            <div className="mt-8 space-y-3 border-t border-zinc-100 pt-6 text-sm dark:border-zinc-800">
-              {customHolidays.length > 0 && (
+            <div className="space-y-1.5 rounded-lg border border-zinc-100 p-2.5 dark:border-zinc-800">
+              <div className="flex items-end justify-between">
                 <div>
-                  <span className="font-medium text-zinc-900 dark:text-zinc-50">
-                    Custom holidays
-                  </span>{" "}
-                  <span className="text-zinc-500 dark:text-zinc-400">
-                    {customHolidays.map(([k, name], i) => (
-                      <span key={k}>
-                        {i > 0 && " · "}
-                        {shortDate(k)} — {name}{" "}
-                        <button
-                          type="button"
-                          onClick={() => removeHoliday(k)}
-                          title="Remove holiday"
-                          className="text-zinc-400 hover:text-red-600 cursor-pointer dark:text-zinc-500 dark:hover:text-red-400"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                  </span>
+                  <div className="text-[10px] text-zinc-400 dark:text-zinc-500">
+                    Target
+                  </div>
+                  <div className="text-base font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">
+                    {target}
+                  </div>
                 </div>
-              )}
-              <div>
-                <span className="font-medium text-zinc-900 dark:text-zinc-50">
-                  Office days
-                </span>{" "}
-                {monthWfo.length === 0 ? (
-                  <span className="text-zinc-400 dark:text-zinc-500">
-                    none yet — click a weekday
-                  </span>
-                ) : (
-                  <span className="text-zinc-500 dark:text-zinc-400">
-                    {[...monthWfo]
-                      .sort()
-                      .map((k) => shortDate(k))
-                      .join(", ")}
-                  </span>
-                )}
+                <div className="text-right">
+                  <div className="text-[10px] text-zinc-400 dark:text-zinc-500">
+                    Planned
+                  </div>
+                  <div className="text-base font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">
+                    {used}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[10px] text-zinc-400 dark:text-zinc-500">
+                    Remaining
+                  </div>
+                  <div
+                    className="text-base font-semibold tabular-nums"
+                    style={{
+                      color: remaining === 0 ? "var(--accent)" : undefined,
+                    }}
+                  >
+                    {remaining}
+                  </div>
+                </div>
               </div>
-              {periods.length > 0 && (
-                <div>
-                  <span className="font-medium text-zinc-900 dark:text-zinc-50">
-                    WFH stretches
-                  </span>{" "}
-                  <span className="text-zinc-500 dark:text-zinc-400">
-                    {periods
-                      .map(
-                        (p) =>
-                          `${shortDate(p.from)} – ${shortDate(p.to)} (${p.length}d)`,
-                      )
-                      .join(" · ")}
+
+              <div className="h-1 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{
+                    width: `${target > 0 ? Math.min(100, Math.round((used / target) * 100)) : 0}%`,
+                    backgroundColor: "var(--accent)",
+                  }}
+                />
+              </div>
+
+              {longest.length > 0 && (
+                <div className="flex items-center justify-between border-t border-zinc-100 pt-1.5 text-[11px] dark:border-zinc-800">
+                  <span className="text-zinc-400 dark:text-zinc-500">
+                    Longest WFH stretch
+                  </span>
+                  <span className="font-medium text-zinc-700 dark:text-zinc-200">
+                    {longest.length}d · {shortDate(longest.from)}–
+                    {shortDate(longest.to)}
                   </span>
                 </div>
               )}
             </div>
           </section>
+
+          <section className="mt-4 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium hover:bg-zinc-50 cursor-pointer dark:border-zinc-700 dark:hover:bg-zinc-800"
+            >
+              <SettingsIcon />
+              Settings
+            </button>
+          </section>
+
+          <section className="mt-4 space-y-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+                Mark a holiday
+              </h2>
+              <button
+                type="button"
+                onClick={clearMonth}
+                className="text-[11px] text-zinc-400 hover:text-zinc-900 underline underline-offset-2 cursor-pointer dark:text-zinc-500 dark:hover:text-zinc-100"
+              >
+                Clear month
+              </button>
+            </div>
+            <label className="flex flex-col gap-1 text-xs">
+              Holiday name
+              <input
+                type="text"
+                value={holidayName}
+                onChange={(e) => setHolidayName(e.target.value)}
+                placeholder="e.g. Diwali break"
+                className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+              />
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {HOLIDAY_TYPES.map((t) => (
+                <button
+                  key={t.label}
+                  type="button"
+                  onClick={() => setHolidayName(t.label)}
+                  title={`Mark as ${t.label}`}
+                  className={
+                    "flex items-center gap-1 rounded-full border px-2 py-1 text-xs cursor-pointer" +
+                    (holidayName.trim() === t.label
+                      ? " border-transparent text-white"
+                      : " border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800")
+                  }
+                  style={
+                    holidayName.trim() === t.label
+                      ? { backgroundColor: "var(--accent)" }
+                      : undefined
+                  }
+                >
+                  <span>{t.icon}</span>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <div className="mt-4 border-t border-zinc-100 pt-4 text-[11px] font-medium text-zinc-400 dark:border-zinc-800 dark:text-zinc-500">
+            Designed & Developed by{" "}
+            <a
+              className="hover:underline"
+              style={{ color: "var(--accent)" }}
+              target="_"
+              href="https://mudassar-sindoli.vercel.app/"
+            >
+              aims
+            </a>
+          </div>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-zinc-100 bg-white px-3 py-3 dark:border-zinc-800 dark:bg-zinc-950 sm:gap-3 sm:px-6 sm:py-4">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen((o) => !o)}
+            title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+            aria-label="Toggle sidebar"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-50 cursor-pointer dark:text-zinc-300 dark:hover:bg-zinc-800"
+          >
+            <MenuIcon />
+          </button>
+          <button
+            type="button"
+            onClick={() => setView(currentYm())}
+            className="rounded-lg border border-zinc-200 px-3 py-1.5 text-sm font-medium hover:bg-zinc-50 cursor-pointer dark:border-zinc-700 dark:hover:bg-zinc-800"
+          >
+            Today
+          </button>
+          <span className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setView((vm) => addMonths(vm.year, vm.month, -1))}
+              title="Previous month"
+              aria-label="Previous month"
+              className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-zinc-50 cursor-pointer dark:hover:bg-zinc-800"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              onClick={() => setView((vm) => addMonths(vm.year, vm.month, 1))}
+              title="Next month"
+              aria-label="Next month"
+              className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-zinc-50 cursor-pointer dark:hover:bg-zinc-800"
+            >
+              ›
+            </button>
+          </span>
+          <h2 className="text-xl font-normal text-zinc-900 dark:text-zinc-50">
+            {monthTitle(year, month)}
+          </h2>
+          <input
+            type="month"
+            value={monthValue}
+            onChange={(e) => onMonthChange(e.target.value)}
+            title="Jump to month"
+            className="ml-1 rounded-lg border border-zinc-200 px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+          />
         </div>
 
-        <div className="mt-10 border-t border-zinc-100 pt-6 text-xs font-medium text-zinc-400 dark:border-zinc-800 dark:text-zinc-500">
-          Created by{" "}
-          <a
-            className="hover:underline"
-            style={{ color: "var(--accent)" }}
-            target="_"
-            href="https://mudassar-sindoli.vercel.app/"
-          >
-            mudassar.sindoli
-          </a>
+        <div className="min-h-0 flex-1 p-3 sm:p-6">
+          <Calendar
+            cells={cells}
+            wfoSet={wfoSet}
+            manualHolidays={state.manualHolidays}
+            draftName={holidayName.trim()}
+            onDayClick={onDayClick}
+          />
         </div>
       </div>
+
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        state={state}
+        setStateRegion={setStateRegion}
+        accent={accent}
+        setAccentColor={setAccentColor}
+        ACCENT_PRESETS={ACCENT_PRESETS}
+        HOLIDAY_STATES={HOLIDAY_STATES}
+        exportData={exportData}
+        onImportFile={onImportFile}
+        dataMsg={dataMsg}
+      />
     </main>
   );
 }
