@@ -8,6 +8,7 @@ export default function Calendar({
   manualHolidays,
   draftName,
   onDayClick,
+  locked,
 }) {
   const todayKey = dateToKey(new Date());
   const rows = cells.length / 7;
@@ -104,6 +105,10 @@ export default function Calendar({
           } else if (cell.kind === "working") {
             clickable = true;
             title = draftName ? `Set holiday: ${draftName}` : undefined;
+          }
+
+          if (locked) {
+            clickable = false;
           }
 
           const cellCls =

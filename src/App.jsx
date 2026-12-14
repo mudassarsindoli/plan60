@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import Calendar from "./components/Calendar.jsx";
+import MonthDatePicker from "./components/MonthDatePicker.jsx";
 import SettingsModal from "./components/SettingsModal.jsx";
 import { ACCENT_PRESETS, DEFAULT_ACCENT } from "./lib/accent.js";
 import { buildMonthGrid } from "./lib/calendar.js";
@@ -93,6 +94,54 @@ function ClockIcon() {
         strokeWidth="1.8"
         strokeLinecap="round"
         strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function LockIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+      <rect
+        x="5"
+        y="11"
+        width="14"
+        height="9"
+        rx="1.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
+      <path
+        d="M8 11V8a4 4 0 0 1 8 0v3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function UnlockIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+      <rect
+        x="5"
+        y="11"
+        width="14"
+        height="9"
+        rx="1.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
+      <path
+        d="M8 11V8a4 4 0 0 1 7.5-1.9"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
       />
     </svg>
   );
@@ -223,6 +272,7 @@ export default function App() {
   );
 
   function onDayClick(key, isCustom) {
+    if (state.locked) return;
     const name = holidayName.trim();
     setState((s) => {
       if (isCustom) {
@@ -253,6 +303,7 @@ export default function App() {
   }
 
   function removeHoliday(key) {
+    if (state.locked) return;
     setState((s) => {
       const next = { ...s.manualHolidays };
       delete next[key];
@@ -276,7 +327,12 @@ export default function App() {
     setState((s) => ({ ...s, darkMode: isNightNow(), darkModeAuto: true }));
   }
 
+  function toggleLocked() {
+    setState((s) => ({ ...s, locked: !s.locked }));
+  }
+
   function clearMonth() {
+    if (state.locked) return;
     if (
       !window.confirm(
         `Clear all office days and holidays for ${monthTitle(year, month)}?`,
@@ -338,15 +394,8 @@ export default function App() {
 
   const accent = state.accentColor || DEFAULT_ACCENT;
 
-  const monthValue = `${year}-${String(month + 1).padStart(2, "0")}`;
-
-  function onMonthChange(value) {
-    const m = /^(\d{4})-(\d{2})$/.exec(value);
-    if (!m) return;
-    const y = Number(m[1]);
-    const mo = Number(m[2]) - 1;
-    if (mo < 0 || mo > 11) return;
-    setView({ year: y, month: mo });
+  function onPickMonth(y, m) {
+    setView({ year: y, month: m });
   }
 
   return (
@@ -472,7 +521,13 @@ export default function App() {
             </button>
           </section>
 
-          <section className="mt-4 space-y-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+          <fieldset
+            disabled={state.locked}
+            className={
+              "mt-4 space-y-2 border-t border-zinc-100 pt-4 dark:border-zinc-800" +
+              (state.locked ? " opacity-50" : "")
+            }
+          >
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
                 Mark a holiday
@@ -480,7 +535,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={clearMonth}
-                className="text-[11px] text-zinc-400 hover:text-zinc-900 underline underline-offset-2 cursor-pointer dark:text-zinc-500 dark:hover:text-zinc-100"
+                className="text-[11px] text-zinc-400 hover:text-zinc-900 underline underline-offset-2 cursor-pointer dark:text-zinc-500 dark:hover:text-zinc-100 disabled:cursor-not-allowed"
               >
                 Clear month
               </button>
@@ -503,7 +558,7 @@ export default function App() {
                   onClick={() => setHolidayName(t.label)}
                   title={`Mark as ${t.label}`}
                   className={
-                    "flex items-center gap-1 rounded-full border px-2 py-1 text-xs cursor-pointer" +
+                    "flex items-center gap-1 rounded-full border px-2 py-1 text-xs cursor-pointer disabled:cursor-not-allowed" +
                     (holidayName.trim() === t.label
                       ? " border-transparent text-white"
                       : " border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800")
@@ -519,7 +574,7 @@ export default function App() {
                 </button>
               ))}
             </div>
-          </section>
+          </fieldset>
 
           <div className="mt-4 border-t border-zinc-100 pt-4 text-[11px] font-medium text-zinc-400 dark:border-zinc-800 dark:text-zinc-500">
             Designed & Developed by{" "}
@@ -576,13 +631,27 @@ export default function App() {
           <h2 className="text-xl font-normal text-zinc-900 dark:text-zinc-50">
             {monthTitle(year, month)}
           </h2>
-          <input
-            type="month"
-            value={monthValue}
-            onChange={(e) => onMonthChange(e.target.value)}
-            title="Jump to month"
-            className="ml-1 rounded-lg border border-zinc-200 px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-          />
+          <MonthDatePicker year={year} month={month} onSelect={onPickMonth} />
+          <button
+            type="button"
+            onClick={toggleLocked}
+            title={
+              state.locked
+                ? "Unlock calendar editing"
+                : "Lock calendar (prevent changes)"
+            }
+            aria-label="Toggle calendar lock"
+            aria-pressed={state.locked}
+            className={
+              "ml-auto flex h-9 w-9 items-center justify-center rounded-lg cursor-pointer" +
+              (state.locked
+                ? " text-white"
+                : " text-zinc-600 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800")
+            }
+            style={state.locked ? { backgroundColor: "var(--accent)" } : undefined}
+          >
+            {state.locked ? <LockIcon /> : <UnlockIcon />}
+          </button>
         </div>
 
         <div className="min-h-0 flex-1 p-3 sm:p-6">
@@ -592,6 +661,7 @@ export default function App() {
             manualHolidays={state.manualHolidays}
             draftName={holidayName.trim()}
             onDayClick={onDayClick}
+            locked={state.locked}
           />
         </div>
       </div>

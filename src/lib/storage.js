@@ -13,6 +13,7 @@ export function defaultState() {
     accentColor: null,
     darkMode: false,
     darkModeAuto: true,
+    locked: false,
   };
 }
 
@@ -54,6 +55,9 @@ export function normalize(parsed) {
   }
   if (typeof parsed.darkModeAuto === "boolean") {
     base.darkModeAuto = parsed.darkModeAuto;
+  }
+  if (typeof parsed.locked === "boolean") {
+    base.locked = parsed.locked;
   }
   return base;
 }
