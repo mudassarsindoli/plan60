@@ -2,7 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import Calendar from "./components/Calendar.jsx";
 import MonthDatePicker from "./components/MonthDatePicker.jsx";
 import SettingsModal from "./components/SettingsModal.jsx";
-import { ACCENT_PRESETS, DEFAULT_ACCENT } from "./lib/accent.js";
+import {
+  ACCENT_PRESETS,
+  buildFaviconDataUrl,
+  DEFAULT_ACCENT,
+} from "./lib/accent.js";
 import { buildMonthGrid } from "./lib/calendar.js";
 import { addMonths, monthTitle, shortDate, toKey } from "./lib/dates.js";
 import { getMonthHolidays, HOLIDAY_STATES } from "./lib/holidays.js";
@@ -393,6 +397,17 @@ export default function App() {
   }
 
   const accent = state.accentColor || DEFAULT_ACCENT;
+
+  useEffect(() => {
+    let link = document.querySelector("link[rel='icon']");
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "icon";
+      document.head.appendChild(link);
+    }
+    link.type = "image/svg+xml";
+    link.href = buildFaviconDataUrl(accent);
+  }, [accent]);
 
   function onPickMonth(y, m) {
     setView({ year: y, month: m });
